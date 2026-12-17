@@ -4,6 +4,19 @@ version = "1.0.0"
 description = "Expense tracking API with an approval workflow (prototype)."
 readme = "README.md"
 requires-python = ">=3.12"
+# Runtime dependencies, pinned to match requirements.txt (a test checks they agree).
+# Hosts that install from pyproject.toml, such as Vercel, read this list.
+dependencies = [
+    "fastapi==0.168.2",
+    "starlette==1.10.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "SQLAlchemy==2.0.59",
+    "uvicorn==0.58.0",
+]
+
+[tool.setuptools]
+packages = ["app", "app.routers", "app.services"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
