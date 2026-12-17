@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+
+      - name: Type check
+        run: mypy
+
+      - name: Tests with coverage
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=90
+
+      - name: End-to-end demo against a running server
+        env:
+          # Throwaway key for this job only; never used outside CI.
+          API_KEY: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          DATABASE_URL: sqlite:///./data/ci.db
+        run: |
+          uvicorn app.main:app --port 8000 > server.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://localhost:8000/health > /dev/null && break; sleep 1; done
+          ./scripts/demo.sh
+      - name: Server log on failure
+        if: failure()
+        run: cat server.log || true

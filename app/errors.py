@@ -1,10 +1,10 @@
 """Application errors and the handlers that turn every failure into one JSON shape:
 
-    {"error": {"code": "...", "message": "...", "details": [{"field": "...", "issue": "..."}]}}
+{"error": {"code": "...", "message": "...", "details": [{"field": "...", "issue": "..."}]}}
 """
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -92,34 +92,36 @@ def _api_key_failure(request: Request) -> JSONResponse | None:
     return error_response(err.status_code, err.code, err.message)
 
 
-async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+# Handlers take `Exception` because that is Starlette's handler signature; each is
+# registered for one exception type, so the casts below are safe.
+
+
+async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(AppError, exc)
     return error_response(exc.status_code, exc.code, exc.message, exc.details)
 
 
-async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+async def handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(RequestValidationError, exc)
     if (denied := _api_key_failure(request)) is not None:
         return denied
     # Only field and issue are returned: the raw input is never echoed back.
     details = [
-        {"field": _field_name(tuple(e.get("loc", ())), e.get("type", "")), "issue": _issue(e)}
-        for e in exc.errors()
+        {"field": _field_name(tuple(e.get("loc", ())), e.get("type", "")), "issue": _issue(e)} for e in exc.errors()
     ]
     return error_response(400, "VALIDATION_ERROR", "Request validation failed", details)
 
 
-async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(StarletteHTTPException, exc)
     if exc.status_code == 404:
         return error_response(404, "NOT_FOUND", "Resource not found")
     if exc.status_code == 405:
         if (denied := _api_key_failure(request)) is not None:
             return denied
-        return error_response(
-            405, "METHOD_NOT_ALLOWED", "Method not allowed", headers=getattr(exc, "headers", None)
-        )
+        return error_response(405, "METHOD_NOT_ALLOWED", "Method not allowed", headers=getattr(exc, "headers", None))
     message = exc.detail if isinstance(exc.detail, str) else "HTTP error"
-    return error_response(
-        exc.status_code, "HTTP_ERROR", message, headers=getattr(exc, "headers", None)
-    )
+    return error_response(exc.status_code, "HTTP_ERROR", message, headers=getattr(exc, "headers", None))
 
 
 async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:

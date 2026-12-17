@@ -4,8 +4,9 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from pydantic import ValidationError
 
-import app.models  # noqa: F401  (registers tables on Base.metadata)
+from app import models  # noqa: F401  (registers the tables on Base.metadata)
 from app.config import Settings
 from app.database import Base, create_db_engine, create_session_factory, ensure_sqlite_directory
 from app.errors import register_error_handlers
@@ -16,7 +17,7 @@ from app.schemas import HealthOut
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     # Settings() raises if API_KEY is missing, so the app cannot start without it.
-    settings = settings or Settings()
+    settings = settings or Settings()  # type: ignore[call-arg]  # values come from the environment
     engine = create_db_engine(settings.database_url)
 
     @asynccontextmanager
@@ -55,9 +56,7 @@ def _use_documented_validation_status(app: FastAPI) -> None:
     def openapi() -> dict[str, Any]:
         if app.openapi_schema:
             return app.openapi_schema
-        schema = get_openapi(
-            title=app.title, version=app.version, description=app.description, routes=app.routes
-        )
+        schema = get_openapi(title=app.title, version=app.version, description=app.description, routes=app.routes)
         for path_item in schema.get("paths", {}).values():
             for operation in path_item.values():
                 operation.get("responses", {}).pop("422", None)
@@ -70,4 +69,19 @@ def _use_documented_validation_status(app: FastAPI) -> None:
     app.openapi = openapi  # type: ignore[method-assign]
 
 
-app = create_app()
+def _create_app_from_environment() -> FastAPI:
+    """Build the app for `uvicorn app.main:app`. A configuration problem exits with
+    one readable line instead of a traceback."""
+    try:
+        return create_app()
+    except ValidationError as exc:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc']).upper()} {error['msg'].removeprefix('Value error, ')}"
+            for error in exc.errors()
+        )
+        raise SystemExit(
+            f"Invalid configuration: {problems}. Set it in the environment or in .env (see .env.example)."
+        ) from None
+
+
+app = _create_app_from_environment()

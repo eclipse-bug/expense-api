@@ -46,7 +46,10 @@ def test_reject_sets_reason(client):
     assert _history(client, expense["id"])[-1]["reason"] == "No receipt attached"
 
 
-@pytest.mark.parametrize("body", [None, {}, {"reason": ""}, {"reason": "  "}, {"reason": "x" * 501}, {"reason": 1}, {"reason": "ok", "extra": 1}])
+@pytest.mark.parametrize(
+    "body",
+    [None, {}, {"reason": ""}, {"reason": "  "}, {"reason": "x" * 501}, {"reason": 1}, {"reason": "ok", "extra": 1}],
+)
 def test_reject_requires_valid_reason(client, body):
     expense = move_to(client, "submitted")
     kwargs = {} if body is None else {"json": body}

@@ -26,9 +26,7 @@ def api_key_is_valid(provided: str | None, settings: Settings) -> bool:
     return secrets.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
-def verify_api_key(
-    request: Request, api_key: Annotated[str | None, Security(_api_key_header)]
-) -> None:
+def verify_api_key(request: Request, api_key: Annotated[str | None, Security(_api_key_header)]) -> None:
     if not api_key_is_valid(api_key, request.app.state.settings):
         raise unauthorized()
 

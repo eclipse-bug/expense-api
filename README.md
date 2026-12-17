@@ -1,5 +1,7 @@
 # expense-api
 
+[![CI](https://github.com/eclipse-bug/expense-api/actions/workflows/ci.yml/badge.svg)](https://github.com/eclipse-bug/expense-api/actions/workflows/ci.yml)
+
 An expense-tracking API with an approval workflow: employees create and submit expenses, approvers approve or reject them, and approved expenses are marked as paid.
 
 It is a prototype for a fictional client. The environment is simulated: no real identity provider, payment system or other external integration.
@@ -20,11 +22,14 @@ It is a prototype for a fictional client. The environment is simulated: no real 
 
 ## Setup
 
+Requires **Python 3.12 or later**. On macOS the system `python3` is often 3.9, so check with `python3.12 --version` first. If it's missing, install it with `brew install python@3.12` or from python.org.
+
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # then set API_KEY in .env to a secret value
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(32))"   # paste the output as API_KEY in .env
 uvicorn app.main:app --reload
 ```
 
@@ -33,7 +38,7 @@ uvicorn app.main:app --reload
 | `API_KEY` | yes | — |
 | `DATABASE_URL` | no | `sqlite:///./data/expenses.db` |
 
-`API_KEY` has no default: the app refuses to start without it. `.env` is gitignored. Only `.env.example`, with a placeholder value, is in the repository.
+`API_KEY` has no default. The app refuses to start without it, and also refuses the `change-me` placeholder from `.env.example`. In either case it exits with a one-line message saying what to fix. `.env` is gitignored, so only `.env.example` is in the repository.
 
 The database file and its `data/` directory are created on first start.
 
@@ -49,6 +54,15 @@ pytest --cov=app --cov-branch --cov-report=term-missing   # with coverage
 ```
 
 Each test gets a fresh in-memory SQLite database. The restart and concurrency tests use a temporary SQLite file instead, so they exercise a real database file.
+
+Lint and type checks:
+
+```bash
+ruff check app tests && ruff format --check app tests
+mypy
+```
+
+[CI](.github/workflows/ci.yml) runs all of these on every push and pull request: lint, types, tests with a 90% coverage floor, and `scripts/demo.sh` against a live server.
 
 ## Approval workflow
 
@@ -78,7 +92,7 @@ All routes except `/health`, `/docs` and `/openapi.json` require the `X-API-Key`
 |---|---|---|---|---|
 | `GET` | `/health` | Liveness check (public) | `200` | — |
 | `POST` | `/expenses` | Create a draft. Optional `Idempotency-Key` | `201` | required |
-| `GET` | `/expenses` | List, newest first. `?status=`, `?limit=` (1–100), `?offset=` | `200` | — |
+| `GET` | `/expenses` | List, newest first. `?status=`, `?limit=` (1–100), `?offset=` (0–10⁹) | `200` | — |
 | `GET` | `/expenses/{id}` | Get one expense | `200` | — |
 | `PATCH` | `/expenses/{id}` | Edit a draft | `200` | required |
 | `POST` | `/expenses/{id}/submit` | draft → submitted | `200` | required |
@@ -204,4 +218,6 @@ app/
 docs/API.md             the specification
 scripts/demo.sh         runs the examples above against a local server
 tests/                  pytest suite
+pyproject.toml          Python version and tool settings (pytest, coverage, ruff, mypy)
+.github/workflows/      CI
 ```

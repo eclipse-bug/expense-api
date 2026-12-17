@@ -23,6 +23,7 @@ router = APIRouter(prefix="/expenses", tags=["expenses"], dependencies=[Depends(
 
 DB = Annotated[Session, Depends(get_db)]
 UserId = Annotated[str, Depends(get_user_id)]
+MAX_OFFSET = 1_000_000_000
 ExpenseId = Annotated[UUID, Path(alias="id", description="Expense id (UUID)")]
 
 
@@ -48,7 +49,10 @@ def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
             "Idempotency-Key (then the Idempotent-Replayed: true header is set)",
         },
         **_errors(400, 401),
-        409: {"model": ErrorResponse, "description": "Idempotency-Key reused with a different body (IDEMPOTENCY_KEY_REUSED)"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Idempotency-Key reused with a different body (IDEMPOTENCY_KEY_REUSED)",
+        },
     },
 )
 def create_expense(
@@ -70,7 +74,8 @@ def list_expenses(
     db: DB,
     status: Annotated[ExpenseStatus | None, Query(description="Filter by status")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    # Upper bound keeps the value inside SQLite's 64-bit integers (larger offsets would be a 500).
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> list[ExpenseOut]:
     expenses = expense_service.list_expenses(db, status, limit, offset)
     return [ExpenseOut.model_validate(e) for e in expenses]
@@ -92,7 +97,10 @@ def get_expense(expense_id: ExpenseId, db: DB) -> ExpenseOut:
     response_model=ExpenseOut,
     status_code=200,
     summary="Edit a draft expense",
-    responses={**_errors(400, 401, 404), 409: {"model": ErrorResponse, "description": "Expense is not a draft (EXPENSE_NOT_EDITABLE)"}},
+    responses={
+        **_errors(400, 401, 404),
+        409: {"model": ErrorResponse, "description": "Expense is not a draft (EXPENSE_NOT_EDITABLE)"},
+    },
 )
 def update_expense(expense_id: ExpenseId, payload: ExpenseUpdate, db: DB, user_id: UserId) -> ExpenseOut:
     return ExpenseOut.model_validate(expense_service.update_expense(db, expense_id, payload, user_id))

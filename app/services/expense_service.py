@@ -6,8 +6,9 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -102,9 +103,7 @@ def _replay_or_conflict(record: IdempotencyKey, request_hash: str) -> CreateResu
 # --- Commands --------------------------------------------------------------
 
 
-def create_expense(
-    db: Session, payload: ExpenseCreate, user_id: str, idempotency_key: str | None
-) -> CreateResult:
+def create_expense(db: Session, payload: ExpenseCreate, user_id: str, idempotency_key: str | None) -> CreateResult:
     request_hash = _request_hash(payload, user_id) if idempotency_key else ""
     try:
         with db.begin():
@@ -167,7 +166,7 @@ def update_expense(db: Session, expense_id: uuid.UUID, payload: ExpenseUpdate, u
             raise _not_editable(expense.status)
 
         now = _now()
-        result = db.execute(
+        result: CursorResult[Any] = db.execute(  # type: ignore[assignment]
             update(Expense)
             .where(Expense.id == expense_id, Expense.status == ExpenseStatus.DRAFT)
             .values(**changes, updated_at=now)
@@ -209,18 +208,14 @@ def transition_expense(
             values["rejection_reason"] = None
 
         # Conditional update: only applies if nobody changed the status meanwhile.
-        result = db.execute(
-            update(Expense)
-            .where(Expense.id == expense_id, Expense.status == from_status)
-            .values(**values)
+        result: CursorResult[Any] = db.execute(  # type: ignore[assignment]
+            update(Expense).where(Expense.id == expense_id, Expense.status == from_status).values(**values)
         )
         if result.rowcount != 1:
             db.refresh(expense)
             raise _invalid_transition(action, expense.status)
 
-        db.add(
-            _history(expense_id, HistoryAction(action.value), from_status, to_status, user_id, now, reason)
-        )
+        db.add(_history(expense_id, HistoryAction(action.value), from_status, to_status, user_id, now, reason))
         db.refresh(expense)
     return expense
 

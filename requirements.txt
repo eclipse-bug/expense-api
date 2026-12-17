@@ -8,4 +8,8 @@ uvicorn==0.58.0
 # Tests (FastAPI's TestClient uses httpx2)
 pytest==9.2.0
 pytest-cov==7.1.0
+
+# Lint and type checks (run in CI)
+ruff==0.17.8
+mypy==2.5.0
 httpx2==2.18.1

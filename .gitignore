@@ -22,3 +22,4 @@ data/
 # Coverage
 .coverage
 htmlcov/
+*.log

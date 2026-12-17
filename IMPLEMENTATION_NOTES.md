@@ -70,12 +70,14 @@ There is one subtlety: FastAPI parses JSON before it runs dependencies. A malfor
 
 ## Configuration and secrets
 
-`pydantic-settings` reads `API_KEY` and `DATABASE_URL` from the environment or a gitignored `.env` file. `API_KEY` has no default, and the app refuses to start without it. The key is held as a `SecretStr`, so it doesn't appear in logs or reprs, and it's compared with `secrets.compare_digest`. The repository contains only `.env.example`, with a placeholder.
+`pydantic-settings` reads `API_KEY` and `DATABASE_URL` from the environment or a gitignored `.env` file. `API_KEY` has no default. The app refuses to start without it, and also refuses the `change-me` placeholder published in `.env.example`, exiting with a one-line message instead of a traceback. The key is held as a `SecretStr`, so it doesn't appear in logs or reprs, and it's compared with `secrets.compare_digest`. The repository contains only `.env.example`, with a placeholder.
 
 ## Tools used
 
 - **Libraries:** FastAPI, Pydantic v2, SQLAlchemy 2.0, SQLite, pydantic-settings and uvicorn, with versions pinned in `requirements.txt`.
-- **Testing:** pytest, FastAPI's TestClient and pytest-cov. There are 252 tests, with about 96% branch coverage of `app/`.
+- **Testing:** pytest, FastAPI's TestClient and pytest-cov. There are 259 tests, with about 96% branch coverage of `app/`.
+- **Code quality:** ruff for lint and formatting, mypy for types.
+- **CI:** GitHub Actions runs lint, type checks, the tests with a 90% coverage floor, and the demo script against a live server on every push.
 - **Manual checks:** curl and `scripts/demo.sh` against a running server.
 - **AI assistance:** Claude Code (an AI coding assistant) was used to draft the specification, implementation, tests and documentation. Every decision was reviewed against the brief.
 

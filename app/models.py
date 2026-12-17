@@ -68,9 +68,7 @@ def _string_enum(enum_cls: type[StrEnum], name: str) -> Enum:
 class Expense(Base):
     __tablename__ = "expenses"
     __table_args__ = (
-        CheckConstraint(
-            f"amount_cents > 0 AND amount_cents <= {MAX_AMOUNT_CENTS}", name="ck_amount_cents_range"
-        ),
+        CheckConstraint(f"amount_cents > 0 AND amount_cents <= {MAX_AMOUNT_CENTS}", name="ck_amount_cents_range"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -78,9 +76,7 @@ class Expense(Base):
     amount_cents: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(3))
     expense_date: Mapped[date] = mapped_column(Date)
-    status: Mapped[ExpenseStatus] = mapped_column(
-        _string_enum(ExpenseStatus, "expense_status"), index=True
-    )
+    status: Mapped[ExpenseStatus] = mapped_column(_string_enum(ExpenseStatus, "expense_status"), index=True)
     created_by: Mapped[str] = mapped_column(String(64))
     rejection_reason: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
@@ -97,12 +93,8 @@ class ExpenseHistory(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     expense_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("expenses.id"), index=True)
     action: Mapped[HistoryAction] = mapped_column(_string_enum(HistoryAction, "history_action"))
-    from_status: Mapped[ExpenseStatus | None] = mapped_column(
-        _string_enum(ExpenseStatus, "history_from_status")
-    )
-    to_status: Mapped[ExpenseStatus] = mapped_column(
-        _string_enum(ExpenseStatus, "history_to_status")
-    )
+    from_status: Mapped[ExpenseStatus | None] = mapped_column(_string_enum(ExpenseStatus, "history_from_status"))
+    to_status: Mapped[ExpenseStatus] = mapped_column(_string_enum(ExpenseStatus, "history_to_status"))
     actor: Mapped[str] = mapped_column(String(64))
     reason: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)

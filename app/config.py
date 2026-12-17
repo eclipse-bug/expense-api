@@ -1,5 +1,7 @@
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PLACEHOLDER_API_KEYS = frozenset({"change-me"})
 
 
 class Settings(BaseSettings):
@@ -13,3 +15,11 @@ class Settings(BaseSettings):
 
     api_key: SecretStr = Field(min_length=1)
     database_url: str = "sqlite:///./data/expenses.db"
+
+    @field_validator("api_key")
+    @classmethod
+    def _not_the_placeholder(cls, value: SecretStr) -> SecretStr:
+        # .env.example is public; starting with its value would mean a known key.
+        if value.get_secret_value() in PLACEHOLDER_API_KEYS:
+            raise ValueError("is still the placeholder from .env.example; set a real secret")
+        return value

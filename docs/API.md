@@ -212,7 +212,7 @@ Lists expenses, newest `created_at` first. Header: `X-API-Key`.
 |---|---|---|
 | `status` | — | Optional. One of the five statuses |
 | `limit` | `50` | Integer 1–100 |
-| `offset` | `0` | Integer ≥ 0 |
+| `offset` | `0` | Integer 0–1,000,000,000 |
 
 Returns `200` with an array of `ExpenseOut`. An empty result is `[]`. Invalid query parameters give `400 VALIDATION_ERROR`.
 
@@ -320,7 +320,7 @@ Read from environment variables, or from a `.env` file in the working directory.
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `API_KEY` | **yes** | — | The application refuses to start without it |
+| `API_KEY` | **yes** | — | The application refuses to start without it, or with the `change-me` placeholder from `.env.example` |
 | `DATABASE_URL` | no | `sqlite:///./data/expenses.db` | SQLAlchemy URL. The `data/` directory is created if missing |
 
 No secret appears in the repository, in logs or in any response.

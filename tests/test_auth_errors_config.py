@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 import uuid
 from pathlib import Path
 
@@ -9,6 +12,8 @@ from app.config import Settings
 from app.main import create_app
 from app.services import expense_service
 from tests.conftest import API_KEY, assert_error, create_expense, expense_body, make_settings
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 PROTECTED = [
     ("POST", "/expenses"),
@@ -121,3 +126,55 @@ def test_database_directory_is_created(tmp_path: Path):
     with TestClient(create_app(make_settings(db_path))) as client:
         assert client.get("/health").status_code == 200
     assert db_path.exists()
+
+
+def test_placeholder_api_key_is_rejected(monkeypatch, tmp_path: Path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("API_KEY", "change-me")  # the value published in .env.example
+    with pytest.raises(ValidationError, match="placeholder"):
+        Settings()
+
+
+def _import_app_main(tmp_path: Path, env_overrides: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Import app.main the way `uvicorn app.main:app` does, in a clean process."""
+    env = {k: v for k, v in os.environ.items() if k not in {"API_KEY", "DATABASE_URL"}}
+    env.update(env_overrides)
+    env["PYTHONPATH"] = str(PROJECT_ROOT)
+    return subprocess.run(  # noqa: S603  (fixed command, no shell)
+        [sys.executable, "-c", "import app.main"],
+        cwd=tmp_path,  # no .env here
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({}, "API_KEY Field required"),
+        ({"API_KEY": "change-me"}, "API_KEY is still the placeholder from .env.example"),
+    ],
+)
+def test_startup_with_bad_config_exits_with_one_clear_line(tmp_path: Path, env, expected):
+    result = _import_app_main(tmp_path, env)
+    assert result.returncode == 1
+    assert result.stderr.strip().startswith("Invalid configuration:")
+    assert expected in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_startup_with_valid_config_succeeds(tmp_path: Path):
+    result = _import_app_main(tmp_path, {"API_KEY": "a-real-secret", "DATABASE_URL": f"sqlite:///{tmp_path}/x.db"})
+    assert result.returncode == 0, result.stderr
+
+
+def test_in_memory_database_url_works(monkeypatch):
+    # sqlite:// gives each connection its own empty database unless they share one.
+    app = create_app(Settings(api_key=API_KEY, database_url="sqlite://", _env_file=None))
+    with TestClient(app) as client:
+        hdrs = {"X-API-Key": API_KEY, "X-User-Id": "alice"}
+        created = client.post("/expenses", json=expense_body(), headers=hdrs)
+        assert created.status_code == 201
+        assert client.get(f"/expenses/{created.json()['id']}", headers=hdrs).status_code == 200

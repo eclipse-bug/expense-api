@@ -24,8 +24,16 @@ def test_create_returns_documented_shape(client):
     assert response.status_code == 201
     body = response.json()
     assert set(body) == {
-        "id", "description", "amount", "currency", "expense_date", "status",
-        "created_by", "rejection_reason", "created_at", "updated_at",
+        "id",
+        "description",
+        "amount",
+        "currency",
+        "expense_date",
+        "status",
+        "created_by",
+        "rejection_reason",
+        "created_at",
+        "updated_at",
     }
     assert uuid.UUID(body["id"]).version == 4
     assert body["description"] == "Taxi"  # trimmed
@@ -54,7 +62,7 @@ def test_malformed_id(client, bad_id):
     for method, path in [("GET", ""), ("PATCH", ""), ("POST", "/submit"), ("GET", "/history")]:
         response = client.request(method, f"/expenses/{bad_id}{path}", headers=headers(), json={"amount": 1})
         error = assert_error(response, 400, "VALIDATION_ERROR")
-        assert {"field": "path.id"} .items() <= error["details"][0].items()
+        assert {"field": "path.id"}.items() <= error["details"][0].items()
 
 
 @pytest.mark.parametrize(
@@ -134,6 +142,8 @@ def test_list_newest_first_with_filter_and_pagination(client):
         ({"limit": 101}, "query.limit"),
         ({"limit": "ten"}, "query.limit"),
         ({"offset": -1}, "query.offset"),
+        ({"offset": 1_000_000_001}, "query.offset"),
+        ({"offset": 2**63}, "query.offset"),  # would overflow SQLite's integers
     ],
 )
 def test_list_query_validation(client, params, field):
@@ -167,7 +177,9 @@ def test_patch_validation(client, body):
 
 
 def test_patch_unknown_expense(client):
-    assert_error(client.patch(f"/expenses/{uuid.uuid4()}", json={"amount": 1}, headers=headers()), 404, "EXPENSE_NOT_FOUND")
+    assert_error(
+        client.patch(f"/expenses/{uuid.uuid4()}", json={"amount": 1}, headers=headers()), 404, "EXPENSE_NOT_FOUND"
+    )
 
 
 def test_patch_with_same_body_applies_again(client):
@@ -243,9 +255,7 @@ def test_reject_needs_reason_then_reopen_and_edit_again(client, owner_headers, a
     _post_action(client, expense["id"], "submit", owner_headers)
 
     assert_error(_post_action(client, expense["id"], "reject", approver_headers), 400, "VALIDATION_ERROR")
-    assert_error(
-        _post_action(client, expense["id"], "reject", approver_headers, json={}), 400, "VALIDATION_ERROR"
-    )
+    assert_error(_post_action(client, expense["id"], "reject", approver_headers, json={}), 400, "VALIDATION_ERROR")
 
     rejected = _post_action(client, expense["id"], "reject", approver_headers, json={"reason": "No receipt"})
     assert rejected.status_code == 200
@@ -264,7 +274,9 @@ def test_reject_needs_reason_then_reopen_and_edit_again(client, owner_headers, a
     assert reopened.json()["status"] == "draft"
     assert reopened.json()["rejection_reason"] is None
 
-    patched = client.patch(f"/expenses/{expense['id']}", json={"amount": 30, "description": "With receipt"}, headers=owner_headers)
+    patched = client.patch(
+        f"/expenses/{expense['id']}", json={"amount": 30, "description": "With receipt"}, headers=owner_headers
+    )
     assert patched.status_code == 200
     assert (patched.json()["amount"], patched.json()["description"]) == (30, "With receipt")
 
@@ -357,14 +369,22 @@ def test_every_error_kind_matches_error_response_shape(client, app, owner_header
 
     cases = [
         (client.post("/expenses", json={}, headers=owner_headers), 400, "VALIDATION_ERROR"),
-        (client.post("/expenses", content=b"{", headers={**owner_headers, "Content-Type": "application/json"}), 400, "VALIDATION_ERROR"),
+        (
+            client.post("/expenses", content=b"{", headers={**owner_headers, "Content-Type": "application/json"}),
+            400,
+            "VALIDATION_ERROR",
+        ),
         (client.get("/expenses"), 401, "UNAUTHORIZED"),
         (_post_action(client, submitted["id"], "approve", owner_headers), 403, "SELF_APPROVAL_FORBIDDEN"),
         (client.get(f"/expenses/{uuid.uuid4()}", headers=owner_headers), 404, "EXPENSE_NOT_FOUND"),
         (client.get("/no-such-route", headers=owner_headers), 404, "NOT_FOUND"),
         (client.delete(f"/expenses/{draft['id']}", headers=owner_headers), 405, "METHOD_NOT_ALLOWED"),
         (_post_action(client, draft["id"], "pay", approver_headers), 409, "INVALID_TRANSITION"),
-        (client.patch(f"/expenses/{submitted['id']}", json={"amount": 1}, headers=owner_headers), 409, "EXPENSE_NOT_EDITABLE"),
+        (
+            client.patch(f"/expenses/{submitted['id']}", json={"amount": 1}, headers=owner_headers),
+            409,
+            "EXPENSE_NOT_EDITABLE",
+        ),
         (client.post("/expenses", json=expense_body(amount=2), headers=idem), 409, "IDEMPOTENCY_KEY_REUSED"),
     ]
     for response, status_code, code in cases:
