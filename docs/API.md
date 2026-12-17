@@ -185,7 +185,9 @@ All responses are `application/json`. Error responses use the format in §7.
 
 ### `GET /health`
 
-Public. Returns `200`:
+Public. Returns `200`. (`GET /` is also public and redirects to `/docs`.)
+
+Response:
 
 ```json
 { "status": "ok" }
@@ -321,7 +323,7 @@ Read from environment variables, or from a `.env` file in the working directory.
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `API_KEY` | **yes** | — | The application refuses to start without it, or with the `change-me` placeholder from `.env.example` |
-| `DATABASE_URL` | no | `sqlite:///./data/expenses.db` | SQLAlchemy URL. The `data/` directory is created if missing |
+| `DATABASE_URL` | no | `sqlite:///./data/expenses.db` | SQLAlchemy URL. The `data/` directory is created if missing. When `VERCEL` is set (Vercel's runtime), the default is `sqlite:////tmp/expenses.db`, because only `/tmp` is writable there |
 
 No secret appears in the repository, in logs or in any response.
 

@@ -178,3 +178,26 @@ def test_in_memory_database_url_works(monkeypatch):
         created = client.post("/expenses", json=expense_body(), headers=hdrs)
         assert created.status_code == 201
         assert client.get(f"/expenses/{created.json()['id']}", headers=hdrs).status_code == 200
+
+
+def test_root_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+    assert "/" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_database_defaults(monkeypatch, tmp_path: Path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("API_KEY", "a-real-secret")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert Settings().database_url == "sqlite:///./data/expenses.db"
+
+    # On Vercel only /tmp is writable.
+    monkeypatch.setenv("VERCEL", "1")
+    assert Settings().database_url == "sqlite:////tmp/expenses.db"
+
+    # An explicit DATABASE_URL always wins.
+    monkeypatch.setenv("DATABASE_URL", "sqlite:////somewhere/else.db")
+    assert Settings().database_url == "sqlite:////somewhere/else.db"

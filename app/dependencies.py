@@ -7,7 +7,7 @@ from fastapi.security import APIKeyHeader
 from app.config import Settings
 from app.errors import unauthorized
 
-PUBLIC_PATHS = frozenset({"/health", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
+PUBLIC_PATHS = frozenset({"/", "/health", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 USER_ID_PATTERN = r"^[A-Za-z0-9_.\-]+$"
 IDEMPOTENCY_KEY_PATTERN = r"^[\x21-\x7E]+$"  # visible ASCII, no spaces
 

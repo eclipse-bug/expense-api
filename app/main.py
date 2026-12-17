@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
 
 from app import models  # noqa: F401  (registers the tables on Base.metadata)
@@ -40,6 +41,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(expenses.router)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        # The API has no home page; send visitors to the interactive docs.
+        return RedirectResponse("/docs")
 
     @app.get("/health", response_model=HealthOut, status_code=200, tags=["health"])
     def health() -> HealthOut:

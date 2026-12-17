@@ -36,11 +36,25 @@ uvicorn app.main:app --reload
 | Variable | Required | Default |
 |---|---|---|
 | `API_KEY` | yes | — |
-| `DATABASE_URL` | no | `sqlite:///./data/expenses.db` |
+| `DATABASE_URL` | no | `sqlite:///./data/expenses.db` (on Vercel: `sqlite:////tmp/expenses.db`) |
 
 `API_KEY` has no default. The app refuses to start without it, and also refuses the `change-me` placeholder from `.env.example`. In either case it exits with a one-line message saying what to fix. `.env` is gitignored, so only `.env.example` is in the repository.
 
 The database file and its `data/` directory are created on first start.
+
+## Deploying to Vercel
+
+Vercel detects the FastAPI app automatically. Before the first deploy, set the key in **Project → Settings → Environment Variables**:
+
+| Name | Value |
+|---|---|
+| `API_KEY` | a secret (generate one with the command above) |
+
+Without it, the function fails to start (`500 FUNCTION_INVOCATION_FAILED`). After adding or changing a variable, redeploy so the new value takes effect.
+
+Vercel's code directory is read-only, so on Vercel the database defaults to `/tmp`. That storage is temporary and separate for each server instance: data can disappear after a period of inactivity and isn't shared between instances. That's fine for a demo. For real persistence, use a hosted database and set `DATABASE_URL`.
+
+The deployed root URL redirects to the Swagger UI at `/docs`.
 
 ## API docs
 

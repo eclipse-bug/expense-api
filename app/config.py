@@ -1,7 +1,18 @@
+import os
+
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDER_API_KEYS = frozenset({"change-me"})
+
+
+def default_database_url() -> str:
+    """Local default: a file under ./data. On Vercel (which sets VERCEL=1) the code
+    directory is read-only and only /tmp is writable, so the default moves there.
+    /tmp on Vercel is per instance and temporary: set DATABASE_URL for real persistence."""
+    if os.environ.get("VERCEL"):
+        return "sqlite:////tmp/expenses.db"
+    return "sqlite:///./data/expenses.db"
 
 
 class Settings(BaseSettings):
@@ -14,7 +25,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     api_key: SecretStr = Field(min_length=1)
-    database_url: str = "sqlite:///./data/expenses.db"
+    database_url: str = Field(default_factory=default_database_url)
 
     @field_validator("api_key")
     @classmethod
