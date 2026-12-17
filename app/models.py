@@ -30,6 +30,7 @@ class HistoryAction(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     PAY = "pay"
+    REOPEN = "reopen"
 
 
 class UTCDateTime(TypeDecorator[datetime]):

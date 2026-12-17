@@ -16,6 +16,7 @@ class Action(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     PAY = "pay"
+    REOPEN = "reopen"
 
 
 # Every allowed transition: action -> (from_status, to_status).
@@ -25,6 +26,7 @@ TRANSITIONS: dict[Action, tuple[ExpenseStatus, ExpenseStatus]] = {
     Action.APPROVE: (ExpenseStatus.SUBMITTED, ExpenseStatus.APPROVED),
     Action.REJECT: (ExpenseStatus.SUBMITTED, ExpenseStatus.REJECTED),
     Action.PAY: (ExpenseStatus.APPROVED, ExpenseStatus.PAID),
+    Action.REOPEN: (ExpenseStatus.REJECTED, ExpenseStatus.DRAFT),
 }
 
 # Actions the expense's creator may not perform on their own expense.

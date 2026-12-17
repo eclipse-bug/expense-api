@@ -149,6 +149,17 @@ def pay_expense(expense_id: ExpenseId, db: DB, user_id: UserId) -> ExpenseOut:
     return ExpenseOut.model_validate(expense_service.transition_expense(db, expense_id, Action.PAY, user_id))
 
 
+@router.post(
+    "/{id}/reopen",
+    response_model=ExpenseOut,
+    status_code=200,
+    summary="Reopen a rejected expense for editing (rejected → draft)",
+    responses=_TRANSITION_ERRORS,
+)
+def reopen_expense(expense_id: ExpenseId, db: DB, user_id: UserId) -> ExpenseOut:
+    return ExpenseOut.model_validate(expense_service.transition_expense(db, expense_id, Action.REOPEN, user_id))
+
+
 @router.get(
     "/{id}/history",
     response_model=list[HistoryOut],

@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
@@ -11,12 +12,16 @@ class Base(DeclarativeBase):
     pass
 
 
-def create_db_engine(database_url: str) -> Engine:
+def create_db_engine(database_url: str, **engine_options: Any) -> Engine:
+    """Create the engine. `engine_options` pass through to create_engine
+    (tests use poolclass=StaticPool for a shared in-memory database)."""
     url = make_url(database_url)
     if url.get_backend_name() != "sqlite":
-        return create_engine(url)
+        return create_engine(url, **engine_options)
 
-    engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 10})
+    engine = create_engine(
+        url, connect_args={"check_same_thread": False, "timeout": 10}, **engine_options
+    )
 
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection, _record) -> None:

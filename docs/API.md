@@ -111,7 +111,7 @@ One row per change, ordered oldest first.
 |---|---|---|
 | `id` | integer | Monotonically increasing |
 | `expense_id` | string (UUID) | |
-| `action` | string | `create`, `update`, `submit`, `approve`, `reject`, `pay` |
+| `action` | string | `create`, `update`, `submit`, `approve`, `reject`, `pay`, `reopen` |
 | `from_status` | string \| null | `null` for `create` |
 | `to_status` | string | For `update` this equals `from_status` (`draft`) |
 | `actor` | string | `X-User-Id` of the request |
@@ -148,7 +148,7 @@ Conversion to cents uses `Decimal` arithmetic only, never binary floating point.
 | `draft` | Created, editable | no |
 | `submitted` | Waiting for a decision | no |
 | `approved` | Accepted for payment | no |
-| `rejected` | Declined, with a reason | **yes** |
+| `rejected` | Declined, with a reason. Can be reopened | no |
 | `paid` | Reimbursed (simulated) | **yes** |
 
 ### 5.2 Transitions
@@ -161,12 +161,15 @@ Every allowed transition is listed below. **Anything not listed is rejected** wi
 | `approve` | `POST /expenses/{id}/approve` | `submitted` | `approved` | Actor must not be `created_by`: `403 SELF_APPROVAL_FORBIDDEN` |
 | `reject` | `POST /expenses/{id}/reject` | `submitted` | `rejected` | Body `RejectRequest` required. Actor must not be `created_by`: `403 SELF_APPROVAL_FORBIDDEN` |
 | `pay` | `POST /expenses/{id}/pay` | `approved` | `paid` | — |
+| `reopen` | `POST /expenses/{id}/reopen` | `rejected` | `draft` | Clears `rejection_reason`. The expense is editable again |
 
 ```
 draft ──submit──▶ submitted ──approve──▶ approved ──pay──▶ paid
                       │
-                      └──reject──▶ rejected
+                      └──reject──▶ rejected ──reopen──▶ draft
 ```
+
+`paid` is the only terminal status.
 
 ### 5.3 Guarantees
 
@@ -223,7 +226,7 @@ Edits a `draft` expense. Headers: `X-API-Key`, `X-User-Id`. Body: `ExpenseUpdate
 
 Returns `200` with the updated `ExpenseOut` and writes an `update` history row. Errors: `400`, `404 EXPENSE_NOT_FOUND`, `409 EXPENSE_NOT_EDITABLE`.
 
-### `POST /expenses/{id}/submit` · `/approve` · `/pay`
+### `POST /expenses/{id}/submit` · `/approve` · `/pay` · `/reopen`
 
 Headers: `X-API-Key`, `X-User-Id`. No body. A body sent to these routes is ignored.
 

@@ -42,7 +42,7 @@ curl -s -X POST localhost:8000/expenses \
 ```
 draft ──submit──▶ submitted ──approve──▶ approved ──pay──▶ paid
                       │
-                      └──reject──▶ rejected
+                      └──reject──▶ rejected ──reopen──▶ draft
 ```
 
 Any other transition gets `409 INVALID_TRANSITION`. A creator can't approve or reject their own expense (`403`). Only drafts can be edited.
@@ -51,7 +51,10 @@ Any other transition gets `409 INVALID_TRANSITION`. A creator can't approve or r
 
 ```bash
 pytest
+pytest --cov=app --cov-branch --cov-report=term-missing   # with coverage
 ```
+
+Tests use an in-memory SQLite database (fresh tables per test). The restart and real-concurrency tests use a temporary SQLite file.
 
 ## Layout
 

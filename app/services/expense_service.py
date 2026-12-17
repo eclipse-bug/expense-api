@@ -205,6 +205,8 @@ def transition_expense(
         values: dict[str, object] = {"status": to_status, "updated_at": now}
         if action is Action.REJECT:
             values["rejection_reason"] = reason
+        elif action is Action.REOPEN:
+            values["rejection_reason"] = None
 
         # Conditional update: only applies if nobody changed the status meanwhile.
         result = db.execute(

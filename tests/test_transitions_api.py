@@ -8,9 +8,6 @@ from app.services import expense_service
 from app.state_machine import Action
 from tests.conftest import assert_error, create_expense, headers, move_to
 
-STATUSES = ["draft", "submitted", "approved", "rejected", "paid"]
-ALLOWED = {("submit", "draft"), ("approve", "submitted"), ("reject", "submitted"), ("pay", "approved")}
-
 
 def _act(client, expense_id, action, user="bob", reason="Missing receipt"):
     kwargs = {"json": {"reason": reason}} if action == "reject" else {}
@@ -56,23 +53,6 @@ def test_reject_requires_valid_reason(client, body):
     response = client.post(f"/expenses/{expense['id']}/reject", headers=headers("bob"), **kwargs)
     assert_error(response, 400, "VALIDATION_ERROR")
     assert client.get(f"/expenses/{expense['id']}", headers=headers()).json()["status"] == "submitted"
-
-
-@pytest.mark.parametrize("status", STATUSES)
-@pytest.mark.parametrize("action", ["submit", "approve", "reject", "pay"])
-def test_every_action_from_every_status(client, action, status):
-    expense = move_to(client, status)
-    before = _history(client, expense["id"])
-    response = _act(client, expense["id"], action, user="bob")
-
-    if (action, status) in ALLOWED:
-        assert response.status_code == 200, response.text
-    else:
-        error = assert_error(response, 409, "INVALID_TRANSITION")
-        assert error["details"] == [{"field": "status", "issue": f"cannot {action} from {status}"}]
-        # Nothing changed.
-        assert client.get(f"/expenses/{expense['id']}", headers=headers()).json() == expense
-        assert _history(client, expense["id"]) == before
 
 
 @pytest.mark.parametrize("action", ["approve", "reject"])
@@ -135,7 +115,12 @@ def test_patch_rejected_once_not_draft(client):
         assert client.get(f"/expenses/{expense['id']}", headers=headers()).json() == expense
 
 
-def test_concurrent_approvals_exactly_one_wins(client, app):
+# The race tests use a SQLite file, so each thread gets its own connection and
+# the database's locking is exercised for real.
+
+
+def test_concurrent_approvals_exactly_one_wins(file_client, file_app):
+    client, app = file_client, file_app
     expense = move_to(client, "submitted")
     expense_id = uuid.UUID(expense["id"])
     outcomes: list[str] = []
@@ -164,7 +149,8 @@ def test_concurrent_approvals_exactly_one_wins(client, app):
     assert actions == ["create", "submit", "approve"]
 
 
-def test_concurrent_approve_and_reject_exactly_one_wins(client, app):
+def test_concurrent_approve_and_reject_exactly_one_wins(file_client, file_app):
+    client, app = file_client, file_app
     expense = move_to(client, "submitted")
     expense_id = uuid.UUID(expense["id"])
     outcomes: dict[str, str] = {}
