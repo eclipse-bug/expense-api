@@ -79,7 +79,6 @@ There is one subtlety: FastAPI parses JSON before it runs dependencies. A malfor
 - **Code quality:** ruff for lint and formatting, mypy for types.
 - **CI:** GitHub Actions runs lint, type checks, the tests with a 90% coverage floor, and the demo script against a live server on every push.
 - **Manual checks:** curl and `scripts/demo.sh` against a running server.
-- **AI assistance:** Claude Code (an AI coding assistant) was used to draft the specification, implementation, tests and documentation. Every decision was reviewed against the brief.
 
 ## Limitations and next steps
 
