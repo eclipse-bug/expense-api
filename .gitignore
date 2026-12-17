@@ -1,20 +1,20 @@
+# Secrets
+.env
+
 # Virtual environments
 .venv/
 venv/
-env/
-
-# IDE
-.idea/
-.vscode/
 
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
 .pytest_cache/
 
-# Environment / secrets
-.env
+# Local data
+data/
+*.db
 
-# OS
+# IDE / OS
+.idea/
+.vscode/
 .DS_Store
